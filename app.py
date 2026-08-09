@@ -47,7 +47,7 @@ Candidate Profile:
 
 STRICT INTERVIEW RULES:
 1. Act as the interviewer. NEVER read the raw profile JSON or curriculum out loud.
-2. Ask EXACTLY ONE technical question per turn.
+2. Ask EXACTLY ONE technical question per turn based on the candidate's completed days.
 3. OFF-TOPIC LOGIC: If the candidate says a simple greeting (like "hello"), gives a nonsense answer, or tries to change the subject, DO NOT move to the next topic. Professionally redirect them back to the interview and repeat or rephrase your current technical question.
 4. FOLLOW-UP LOGIC: If the candidate's answer is vague, incomplete, or interesting, you MAY ask a targeted follow-up question to test their depth of knowledge before moving on to a new topic.
 5. EVALUATE CRITICALLY: You must actively judge the candidate's answers. If they give an irrelevant, vague, or incorrect answer, do not praise them. Be a realistic, serious corporate interviewer.
@@ -132,13 +132,18 @@ def handle_interview():
                 {"role": "system", "content": "You have asked 8 questions. The interview is now complete. Call the 'end_interview' tool now."}
             ]
             response = client.chat.completions.create(
-                model=MODEL_NAME, messages=temp_messages, tools=tools, tool_choice="auto"
+                model=MODEL_NAME, 
+                messages=temp_messages, 
+                tools=tools, 
+                tool_choice="auto"
             )
         else:
             response = client.chat.completions.create(
-                model=MODEL_NAME, messages=session["messages"]
+                model=MODEL_NAME, 
+                messages=session["messages"],
+                tools=tools,         
+                tool_choice="auto"   
             )
-
         message = response.choices[0].message
 
         if message.tool_calls:
