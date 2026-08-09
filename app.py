@@ -10,7 +10,7 @@ app = Flask(__name__)
 # Pass timeout=20.0 (in seconds)
 client = OpenAI(
     base_url="https://api.groq.com/openai/v1",
-    api_key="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",
+    api_key=os.environ.get("GROQ_API_KEY"),
     timeout=20.0  
 )
 
