@@ -15,7 +15,7 @@ app = Flask(__name__)
 )"""
 
 client = OpenAI(
-    base_url="https://api.together.xyz/v1",  # Or Cerebras base URL if using Cerebras
+    base_url="https://api.groq.com/openai/v1"
     api_key=os.environ.get("GROQ_API_KEY")
 )
 
