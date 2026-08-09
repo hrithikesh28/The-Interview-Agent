@@ -6,26 +6,12 @@ from openai import OpenAI, APITimeoutError, APIConnectionError
 
 app = Flask(__name__)
 
-# Ollama is completely removed. 
-# Pass timeout=20.0 (in seconds)
-"""client = OpenAI(
-    base_url="https://api.groq.com/openai/v1",
-    api_key=os.environ.get("GROQ_API_KEY"),
-    timeout=20.0  
-)"""
-
 client = OpenAI(
     base_url="https://api.groq.com/openai/v1", 
     api_key=os.environ.get("GROQ_API_KEY")
 )
 
 MODEL_NAME = "llama-3.1-8b-instant"
-
-MODEL_NAME = "meta-llama/Llama-3-8b-chat-hf"
-
-# Use either of these free OpenAI models on Groq:
-MODEL_NAME = "openai/gpt-oss-20b" 
-# or MODEL_NAME = "openai/gpt-oss-120b"
 sessions = {}
 
 # --- Safely Load Curriculum and Candidates ---
