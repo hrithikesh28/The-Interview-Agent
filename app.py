@@ -8,11 +8,18 @@ app = Flask(__name__)
 
 # Ollama is completely removed. 
 # Pass timeout=20.0 (in seconds)
-client = OpenAI(
+"""client = OpenAI(
     base_url="https://api.groq.com/openai/v1",
     api_key=os.environ.get("GROQ_API_KEY"),
     timeout=20.0  
+)"""
+
+client = OpenAI(
+    base_url="https://api.together.xyz/v1",  # Or Cerebras base URL if using Cerebras
+    api_key=os.environ.get("GROQ_API_KEY")
 )
+
+MODEL_NAME = "meta-llama/Llama-3-8b-chat-hf"
 
 # Use either of these free OpenAI models on Groq:
 MODEL_NAME = "openai/gpt-oss-20b" 
