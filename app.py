@@ -73,23 +73,6 @@ tools = [{
 def index():
     return render_template("index.html")
 
-@app.route('/api/chat', methods=['POST'])
-def chat():
-    req = request.get_json()
-    
-    # 1. Safely grab the session ID and message from the incoming request
-    session_id = req.get("session_id")
-    message = req.get("message", "")
-    
-    # 2. Prevent the "Session not found" crash
-    if not session_id or session_id not in sessions:
-        return jsonify({"error": "Session not found. Please refresh and restart."}), 404
-        
-    session = sessions[session_id]
-
-    # 3. Now 'message' is fully defined and safe to use here:
-    session["messages"].append({"role": "user", "content": message})
-
 @app.route("/api/candidates", methods=["GET"])
 def get_candidates():
     return jsonify(candidates_list)
@@ -155,11 +138,14 @@ def handle_interview():
                 model=MODEL_NAME, messages=session["messages"], tools=tools, tool_choice="auto"
             )
             
-        # This line is now kept at the very last position of this code block
+        # Increment question count at the end of the turn
         session["question_count"] += 1
 
-        if message.tool_calls:
-            for tool_call in message.tool_calls:
+        # FIX: Extract message and tool_calls properly from the response object
+        response_message = response.choices[0].message
+
+        if response_message.tool_calls:
+            for tool_call in response_message.tool_calls:
                 if tool_call.function.name == "end_interview":
                     feedback_args = json.loads(tool_call.function.arguments)
                     del sessions[session_id]
@@ -169,7 +155,7 @@ def handle_interview():
                         "feedback": feedback_args
                     })
 
-        reply_text = message.content or "Let's move on to the next topic."
+        reply_text = response_message.content or "Let's move on to the next topic."
         session["messages"].append({"role": "assistant", "content": reply_text})
         
         return jsonify({"reply": reply_text, "done": False})
@@ -185,7 +171,6 @@ def handle_interview():
     except Exception as e:
         error_details = traceback.format_exc()
         return jsonify({"error": str(e), "traceback": error_details}), 500
-
 
 
 if __name__ == "__main__":
