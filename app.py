@@ -183,5 +183,18 @@ def handle_interview():
         error_details = traceback.format_exc()
         return jsonify({"error": str(e), "traceback": error_details}), 500
 
+@app.route('/api/chat', methods=['POST'])
+def chat():
+    req = request.get_json()
+    
+    # ─── IT MUST GO HERE, INSIDE THE ROUTE ───
+    message = req.get("message", "")
+    
+    # Now it is defined and can be used safely:
+    session = sessions[session_id]
+    session["messages"].append({"role": "user", "content": message})
+    
+    # Rest of your turn logic...
+
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=8000, debug=True)
