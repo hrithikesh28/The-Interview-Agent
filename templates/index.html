@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Interview Agent</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <style>
+        .header select { padding: 8px; border-radius: 4px; border: 1px solid #ccc; flex: 1; margin: 0 15px; }
+        .loading-dots { font-style: italic; color: #666; }
+    </style>
+</head>
+<body>
+    <div class="chat-container">
+        <div class="header">
+            <h2>AI Interviewer</h2>
+            <!-- NEW: Dropdown Menu -->
+            <select id="candidateSelect">
+                <option value="">Loading Candidates...</option>
+            </select>
+            <button id="startBtn" onclick="startInterview()" disabled>Start Interview</button>
+        </div>
+        
+        <div class="chat-box" id="chatBox"></div>
+
+        <div class="input-area">
+            <input type="text" id="userInput" placeholder="Type your answer here..." disabled onkeypress="handleEnter(event)">
+            <button id="sendBtn" onclick="sendMessage()" disabled>Send</button>
+        </div>
+    </div>
+
+    <script>
+        let sessionId = "";
+        const chatBox = document.getElementById("chatBox");
+        const userInput = document.getElementById("userInput");
+        const sendBtn = document.getElementById("sendBtn");
+        const startBtn = document.getElementById("startBtn");
+        const candidateSelect = document.getElementById("candidateSelect");
+        
+        let candidatesData = [];
+        let loadingIndicator = null;
+
+        // --- Fetch candidates when the page loads ---
+        window.onload = async function() {
+            try {
+                const response = await fetch("/api/candidates");
+                candidatesData = await response.json();
+                
+                candidateSelect.innerHTML = ""; // Clear loading text
+                
+                if (candidatesData.length === 0) {
+                    candidateSelect.innerHTML = "<option>Error: No candidates found</option>";
+                    return;
+                }
+
+                candidatesData.forEach((candidate, index) => {
+                    const option = document.createElement("option");
+                    option.value = index;
+                    option.text = `[${candidate.member.id}] ${candidate.member.name} - ${candidate.member.jobRole}`;
+                    candidateSelect.appendChild(option);
+                });
+
+                startBtn.disabled = false; // Enable start button
+            } catch (err) {
+                candidateSelect.innerHTML = "<option>Failed to load candidates</option>";
+            }
+        };
+
+        function addMessage(sender, text) {
+            const msgDiv = document.createElement("div");
+            msgDiv.classList.add("message", sender);
+            msgDiv.innerText = text;
+            chatBox.appendChild(msgDiv);
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        // --- FIXED: Smart loading indicator ---
+        function showLoading() {
+            loadingIndicator = document.createElement("div");
+            loadingIndicator.classList.add("message", "ai", "loading-dots");
+            loadingIndicator.innerText = "AI is thinking...";
+            chatBox.appendChild(loadingIndicator);
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        function hideLoading() {
+            if (loadingIndicator) {
+                chatBox.removeChild(loadingIndicator);
+                loadingIndicator = null;
+            }
+        }
+
+        async function startInterview() {
+            // Generate a fresh session ID for this specific interview
+            sessionId = "session-" + Math.random().toString(36).substr(2, 9);
+            
+            startBtn.disabled = true;
+            candidateSelect.disabled = true;
+            chatBox.innerHTML = ""; // Only clear once at the very beginning
+            showLoading();
+
+            // Grab the selected candidate's real data
+            const selectedIndex = candidateSelect.value;
+            const selectedCandidate = candidatesData[selectedIndex];
+
+            const payload = {
+                sessionId: sessionId,
+                candidate: selectedCandidate
+            };
+
+            try {
+                const response = await fetch("/api/interview", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(payload)
+                });
+
+                const data = await response.json();
+                hideLoading();
+                
+                if (data.error) {
+                    addMessage("system", "🚨 BACKEND ERROR:\n" + data.error);
+                    startBtn.disabled = false;
+                    candidateSelect.disabled = false;
+                    return;
+                }
+
+                addMessage("ai", data.reply);
+                
+                userInput.disabled = false;
+                sendBtn.disabled = false;
+                userInput.focus();
+            } catch (err) {
+                hideLoading();
+                addMessage("system", "🚨 NETWORK ERROR:\n" + err.message);
+                startBtn.disabled = false;
+                candidateSelect.disabled = false;
+            }
+        }
+
+        async function sendMessage() {
+            const text = userInput.value.trim();
+            if (!text) return;
+
+            addMessage("user", text);
+            userInput.value = "";
+            userInput.disabled = true;
+            sendBtn.disabled = true;
+
+            showLoading(); // Show typing indicator instead of clearing screen!
+
+            const payload = { sessionId: sessionId, message: text };
+
+            try {
+                const response = await fetch("/api/interview", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(payload)
+                });
+
+                const data = await response.json();
+                hideLoading();
+                
+                if (data.error) {
+                    addMessage("system", "🚨 BACKEND ERROR:\n" + data.error);
+                    userInput.disabled = false;
+                    sendBtn.disabled = false;
+                    return;
+                }
+
+                addMessage("ai", data.reply);
+
+                // Check if interview is over
+                if (data.done) {
+                    
+                    // 1. Render the visual feedback card
+                    if (data.feedback) {
+                        const fb = data.feedback;
+                        const feedbackHTML = `
+                            <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; margin: 15px 0; color: #1e293b; font-family: sans-serif; box-shadow: 0 4px 12px rgba(0,0,0,0.1);">
+                                <h3 style="margin-top: 0; color: #0f172a; border-bottom: 1px solid #e2e8f0; padding-bottom: 10px;">Interview Evaluation Summary</h3>
+                                <p style="font-size: 14px; line-height: 1.5; color: #334155;">${fb.summary}</p>
+                                <div style="background: #f0fdf4; border-left: 4px solid #22c55e; padding: 10px; border-radius: 6px; margin-bottom: 10px;">
+                                    <h4 style="margin: 0 0 5px 0; color: #15803d;">Key Strengths</h4>
+                                    <ul style="margin: 0; padding-left: 20px; font-size: 14px;">
+                                        ${fb.strengths.map(s => `<li>${s}</li>`).join('')}
+                                    </ul>
+                                </div>
+                                <div style="background: #fff7ed; border-left: 4px solid #f97316; padding: 10px; border-radius: 6px; margin-bottom: 10px;">
+                                    <h4 style="margin: 0 0 5px 0; color: #c2410c;">Areas for Growth</h4>
+                                    <ul style="margin: 0; padding-left: 20px; font-size: 14px;">
+                                        ${fb.gaps.map(g => `<li>${g}</li>`).join('')}
+                                    </ul>
+                                </div>
+                                <div style="background: #eff6ff; border-left: 4px solid #3b82f6; padding: 10px; border-radius: 6px;">
+                                    <h4 style="margin: 0 0 5px 0; color: #1d4ed8;">Recommended Next Steps</h4>
+                                    <ul style="margin: 0; padding-left: 20px; font-size: 14px;">
+                                        ${fb.next.map(n => `<li>${n}</li>`).join('')}
+                                    </ul>
+                                </div>
+                            </div>
+                        `;
+                        appendSystemMessage(feedbackHTML);
+                    }
+
+                    // 2. Lock the chat inputs
+                    userInput.disabled = true;
+                    userInput.placeholder = "Select a new candidate above.";
+                    userInput.style.backgroundColor = "#e2e8f0";
+                    sendBtn.disabled = true;
+                    
+                    // 3. Mark the current candidate as COMPLETED in the dropdown
+                    const selectedOption = candidateSelect.options[candidateSelect.selectedIndex];
+                    selectedOption.text = selectedOption.text + " ✅ (Completed)";
+                    selectedOption.disabled = true; 
+
+                    // 4. Auto-select the next available candidate in the list
+                    for (let i = 0; i < candidateSelect.options.length; i++) {
+                        if (!candidateSelect.options[i].disabled && candidateSelect.options[i].value !== "") {
+                            candidateSelect.selectedIndex = i;
+                            break;
+                        }
+                    }
+
+                    // 5. Unlock the top menu so you can start a new interview!
+                    candidateSelect.disabled = false;
+                    startBtn.disabled = false;
+
+                } else {
+                    // Interview is NOT done, so re-enable inputs safely inside this else block
+                    userInput.disabled = false;
+                    sendBtn.disabled = false;
+                    userInput.focus();
+                }
+
+            } catch (err) {
+                hideLoading();
+                addMessage("system", "🚨 NETWORK ERROR:\n" + err.message);
+                userInput.disabled = false;
+                sendBtn.disabled = false;
+            }
+        }
+
+        function appendSystemMessage(htmlContent) {
+            // Looks for 'chatbox', 'chatBox', or 'chatboc'
+            const chatBox = document.getElementById("chatbox") 
+                        || document.getElementById("chatBox")
+                        || document.getElementById("chatboc"); 
+            
+            if (!chatBox) {
+                console.error("Could not find the chat element!");
+                return;
+            }
+            
+            const messageDiv = document.createElement("div");
+            messageDiv.className = "message system-message"; 
+            messageDiv.innerHTML = htmlContent;
+            
+            chatBox.appendChild(messageDiv);
+            chatBox.scrollTop = chatBox.scrollHeight; 
+        }  
+
+        function handleEnter(e) {
+            if (e.key === 'Enter') sendMessage();
+        }
+    </script>
+</body>
+</html>
