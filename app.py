@@ -15,9 +15,11 @@ app = Flask(__name__)
 )"""
 
 client = OpenAI(
-    base_url="https://api.groq.com/openai/v1"
+    base_url="https://api.groq.com/openai/v1", 
     api_key=os.environ.get("GROQ_API_KEY")
 )
+
+MODEL_NAME = "llama-3.1-8b-instant"
 
 MODEL_NAME = "meta-llama/Llama-3-8b-chat-hf"
 
