@@ -122,29 +122,29 @@ def handle_interview():
 
         session = sessions[session_id]
         user_message = req.get("message", "")
-
+        
         session["messages"].append({"role": "user", "content": user_message})
-        session["question_count"] += 1
+        
+        # Ensure question_count exists in the session dictionary
+        if "question_count" not in session:
+            session["question_count"] = 0
+        
         current_question = session["question_count"]
-
+        
         if current_question >= 8:
             temp_messages = session["messages"] + [
                 {"role": "system", "content": "You have asked 8 questions. The interview is now complete. Call the 'end_interview' tool now."}
             ]
             response = client.chat.completions.create(
-                model=MODEL_NAME, 
-                messages=temp_messages, 
-                tools=tools, 
-                tool_choice="auto"
+                model=MODEL_NAME, messages=temp_messages, tools=tools, tool_choice="auto"
             )
         else:
             response = client.chat.completions.create(
-                model=MODEL_NAME, 
-                messages=session["messages"],
-                tools=tools,         
-                tool_choice="auto"   
+                model=MODEL_NAME, messages=session["messages"], tools=tools, tool_choice="auto"
             )
-        message = response.choices[0].message
+            
+        # This line is now kept at the very last position of this code block
+        session["question_count"] += 1
 
         if message.tool_calls:
             for tool_call in message.tool_calls:
